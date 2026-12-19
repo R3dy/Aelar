@@ -1,6 +1,7 @@
 // HUD: art cut from the HUD render, laid out in the 1672x941 reference frame
 // and scaled to the screen. Text, bars, compass and minimap are live.
 import layout from '../assets/hud/layout.json';
+import { viewSize, onViewChange } from './viewport.js';
 
 const REF_W = 1672, REF_H = 941;
 const ANCHOR = { topleft: 'L', menu: 'L', quest: 'R', map: 'R', dodge: 'R', attack: 'R', bar: 'C', compass: 'C' };
@@ -119,14 +120,14 @@ export function createHUD(root) {
 
   let S = 1;
   function layoutAll() {
-    const W = window.innerWidth, H = window.innerHeight;
+    const { w: W, h: H } = viewSize();
     let s = Math.min(H / REF_H, W / REF_W * 1.25);
     if (H < 520) s *= 1.22; // phones: a little larger so it can be read and tapped
     S = s;
     const cs = getComputedStyle(document.documentElement);
     const sl = parseFloat(cs.getPropertyValue('--sal')) || 0, sr = parseFloat(cs.getPropertyValue('--sar')) || 0;
-    const sb = parseFloat(cs.getPropertyValue('--sab')) || 0;
-    const yOff = (y) => y * s + (y > REF_H / 2 ? -sb * 0.5 : 0);
+    const sb = parseFloat(cs.getPropertyValue('--sab')) || 0, st = parseFloat(cs.getPropertyValue('--sat')) || 0;
+    const yOff = (y) => y * s + (y > REF_H / 2 ? -sb * 0.5 : st);
     for (const { el, box: b, anchor } of pieces) {
       let x;
       if (anchor === 'L') x = b.x * s + sl;
@@ -151,7 +152,7 @@ export function createHUD(root) {
     dlg.style.bottom = (REF_H - 790) * s + 'px';
     dlg.style.fontSize = Math.max(13, 20 * s) + 'px';
     const toast = document.getElementById('toast');
-    toast.style.top = 150 * s + 'px';
+    toast.style.top = 150 * s + st + 'px';
     toast.style.fontSize = Math.max(14, 26 * s) + 'px';
     els.npc.style.width = layout.npc_marker.w * s + 'px';
     els.npc.style.height = layout.npc_marker.h * s + 'px';
@@ -161,9 +162,9 @@ export function createHUD(root) {
   }
   // safe-area insets as CSS vars we can read
   const st = document.createElement('style');
-  st.textContent = ':root{--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right);--sab:env(safe-area-inset-bottom);}';
+  st.textContent = ':root{--sat:env(safe-area-inset-top);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right);--sab:env(safe-area-inset-bottom);}';
   document.head.appendChild(st);
-  window.addEventListener('resize', () => setTimeout(layoutAll, 50));
+  onViewChange(layoutAll);
   layoutAll();
 
   // ---- live updates
@@ -238,7 +239,7 @@ export function createHUD(root) {
     const pd = pieces.find((q) => q.el === els.dist);
     pd.box = { ...pd.box, x: 851 + off };
     els.dist.textContent = `${Math.round(dist)} m`;
-    const W = window.innerWidth;
+    const W = viewSize().w;
     els.diamond.style.left = W / 2 + (p.box.x - REF_W / 2) * S + 'px';
     els.dist.style.left = W / 2 + (pd.box.x - REF_W / 2) * S + 'px';
   }
