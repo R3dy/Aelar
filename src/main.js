@@ -13,6 +13,7 @@ import { clamp, lerp } from './util.js';
 import { QUESTS, createQuests } from './quests.js';
 import { createEnemies } from './enemies.js';
 import { createSentinel } from './sentinel.js';
+import { viewSize, onViewChange, setupFullscreen } from './viewport.js';
 import { sfx, unlockAudio, setMuted, isMuted, setFallsDistance, startBossMusic, stopBossMusic } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -99,7 +100,9 @@ composer.addPass(grade);
 composer.addPass(new OutputPass());
 
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const { w, h } = viewSize();
+  document.documentElement.style.setProperty('--vw', w + 'px');
+  document.documentElement.style.setProperty('--vh', h + 'px');
   camera.aspect = w / h;
   // keep the horizontal view at least as wide as the reference on narrow screens
   // keep the horizontal view of the 16:9 reference: narrow screens widen the vertical view,
@@ -117,8 +120,9 @@ function resize() {
   fx.setScale(h * pixelRatio * 0.9);
 }
 let BASE_FOV = 60;
-window.addEventListener('resize', () => setTimeout(resize, 60));
+onViewChange(resize);
 resize();
+if (!SHOT) setupFullscreen();
 
 // ------------------------------------------------------------------ guidance: path lights follow the current objective
 function groundAt(x, z) {
@@ -766,7 +770,7 @@ function showStick(x, y) { ring.style.display = 'block'; ring.style.left = x + '
 canvas.addEventListener('pointerdown', (e) => {
   if (G.dialog !== null) return;
   canvas.setPointerCapture(e.pointerId);
-  if (e.clientX < window.innerWidth * 0.45 && e.pointerType !== 'mouse') { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; showStick(e.clientX, e.clientY); }
+  if (e.clientX < viewSize().w * 0.45 && e.pointerType !== 'mouse') { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; showStick(e.clientX, e.clientY); }
   else look = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, t: performance.now() };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -797,7 +801,8 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 function tapWorld(x, y) {
   const p = new THREE.Vector3(L.RYN.x, 1.0, L.RYN.z).project(camera);
-  const sx = (p.x * 0.5 + 0.5) * window.innerWidth, sy = (-p.y * 0.5 + 0.5) * window.innerHeight;
+  const { w: vw, h: vh } = viewSize();
+  const sx = (p.x * 0.5 + 0.5) * vw, sy = (-p.y * 0.5 + 0.5) * vh;
   if (Math.hypot(sx - x, sy - y) < 60 && player.pos.distanceTo(new THREE.Vector3(L.RYN.x, player.pos.y, L.RYN.z)) < 9) {
     if (nearRyn()) openDialog(); else toast('Walk closer to Master Ryn');
   }
@@ -924,7 +929,8 @@ function updateCamera(dt, snap) {
 const v3 = new THREE.Vector3();
 function project(p) {
   v3.copy(p).project(camera);
-  return { x: (v3.x * 0.5 + 0.5) * window.innerWidth, y: (-v3.y * 0.5 + 0.5) * window.innerHeight, vis: v3.z < 1 && v3.z > -1 };
+  const { w: vw, h: vh } = viewSize();
+  return { x: (v3.x * 0.5 + 0.5) * vw, y: (-v3.y * 0.5 + 0.5) * vh, vis: v3.z < 1 && v3.z > -1 };
 }
 function updateWorldHUD(dt) {
   const s = hud.scale;
